@@ -23,11 +23,7 @@
 
 需要 macOS 26 及以上、Apple Silicon。
 
-首个正式版还没发布，现在可以自己构建，完成后把 `dist/Jiffy.app` 拖进「应用程序」：
-
-```bash
-scripts/build-app.sh
-```
+从[官网](https://woodui.com/jiffy/)下载 DMG，打开后把吉菲动图拖进「应用程序」。
 
 第一次录制时，系统会请你允许屏幕录制。在「系统设置 › 隐私与安全性」里打开吉菲动图，再重新打开应用就好。
 
