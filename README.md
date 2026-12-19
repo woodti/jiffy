@@ -24,6 +24,12 @@
 
 [下载 DMG](https://woodui.com/jiffy/download/latest.dmg)，打开后把吉菲动图拖进「应用程序」。需要 macOS 26 及以上、Apple 芯片。
 
+用 Homebrew 的话，一条命令就能装好：
+
+```bash
+brew install --cask woodti/tap/jiffy
+```
+
 第一次录制时，系统会问你是否允许录制屏幕。在「系统设置 › 隐私与安全性」里打开吉菲动图，再重新打开应用就好。
 
 ## 怎么用
@@ -46,10 +52,10 @@
 
 两个录制快捷键可以在设置里改。
 
-喜欢终端的，也可以直接转换：
+用 Homebrew 装的，还能在终端里直接转换：
 
 ```bash
-/Applications/Jiffy.app/Contents/MacOS/jiffy-cli convert demo.mov --max-size 5MB -o demo.gif
+jiffy-cli convert demo.mov --max-size 5MB -o demo.gif
 ```
 
 ## 反馈
