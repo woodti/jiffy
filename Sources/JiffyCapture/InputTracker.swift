@@ -77,6 +77,11 @@ public final class InputTracker {
         return CGPoint(x: p.x - region.minX, y: (primaryHeight - p.y) - region.minY)
     }
 
+    private var isOverOwnWindow: Bool {
+        let p = NSEvent.mouseLocation
+        return NSApp?.windows.contains { $0.isVisible && !$0.ignoresMouseEvents && $0.frame.contains(p) && $0.level.rawValue > 0 } ?? false
+    }
+
     private func sample() {
         guard !clock.isPaused else { return }
         tick += 1
@@ -87,7 +92,8 @@ public final class InputTracker {
         if tick % 3 == 1 { updateShape() }
 
         // 按键状态变化推导点击（命令行没有事件监听时也能用）
-        let pressed = buttons & ~lastButtons
+        // 点在自己的控制条（停止、暂停）上不算
+        let pressed = isOverOwnWindow ? 0 : buttons & ~lastButtons
         if pressed & 1 != 0 { clicks.append(ClickEvent(t: t, x: p.x, y: p.y, button: 0)) }
         if pressed & 2 != 0 { clicks.append(ClickEvent(t: t, x: p.x, y: p.y, button: 1)) }
         lastButtons = buttons

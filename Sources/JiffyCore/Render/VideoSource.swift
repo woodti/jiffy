@@ -43,6 +43,8 @@ public final class VideoSource: @unchecked Sendable {
         let duration = try await asset.load(.duration).seconds
         let fps = Double(try await track.load(.nominalFrameRate))
 
+        let segments = try await track.load(.segments).filter { !$0.isEmpty }.map(\.timeMapping)
+
         // 不解码，只读时间戳
         let reader = try AVAssetReader(asset: asset)
         let output = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
@@ -52,7 +54,15 @@ public final class VideoSource: @unchecked Sendable {
         var times: [Double] = []
         while let sb = output.copyNextSampleBuffer() {
             if CMSampleBufferGetNumSamples(sb) > 0 {
-                times.append(CMSampleBufferGetPresentationTimeStamp(sb).seconds)
+                // 不解码时拿到的是媒体时间，按编辑列表换算成播放时间
+                let pts = CMSampleBufferGetPresentationTimeStamp(sb).seconds
+                if segments.isEmpty { times.append(pts); continue }
+                for m in segments {
+                    let s0 = m.source.start.seconds, sd = m.source.duration.seconds
+                    guard pts >= s0 - 0.0005, pts < s0 + sd else { continue }
+                    let rate = sd > 0 ? m.target.duration.seconds / sd : 1
+                    times.append(m.target.start.seconds + max(0, pts - s0) * rate)
+                }
             }
         }
         times.sort()
@@ -63,7 +73,7 @@ public final class VideoSource: @unchecked Sendable {
     }
 
     public func makeReader() throws -> FrameReader {
-        try FrameReader(asset: asset, track: track)
+        try FrameReader(asset: asset, track: track, firstFrameTime: frameTimes.first ?? 0)
     }
 }
 
@@ -74,8 +84,10 @@ public final class FrameReader: @unchecked Sendable {
     var current: (t: Double, image: CGImage)?
     var next: (t: Double, image: CGImage)?
     var finished = false
+    let firstFrameTime: Double
 
-    init(asset: AVAsset, track: AVAssetTrack) throws {
+    init(asset: AVAsset, track: AVAssetTrack, firstFrameTime: Double) throws {
+        self.firstFrameTime = firstFrameTime
         reader = try AVAssetReader(asset: asset)
         output = AVAssetReaderTrackOutput(track: track, outputSettings: [
             kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
@@ -89,8 +101,11 @@ public final class FrameReader: @unchecked Sendable {
     func readOne() -> (Double, CGImage)? {
         while !finished {
             guard let sb = output.copyNextSampleBuffer() else { finished = true; return nil }
+            let t = CMSampleBufferGetPresentationTimeStamp(sb).seconds
+            // 第一个真实画面之前的是系统补的黑帧，跳过
+            guard t >= firstFrameTime - 0.002 else { continue }
             guard let pb = CMSampleBufferGetImageBuffer(sb), let img = Self.image(from: pb) else { continue }
-            return (CMSampleBufferGetPresentationTimeStamp(sb).seconds, img)
+            return (t, img)
         }
         return nil
     }
@@ -110,7 +125,11 @@ public final class FrameReader: @unchecked Sendable {
         let w = CVPixelBufferGetWidth(pb), h = CVPixelBufferGetHeight(pb), bpr = CVPixelBufferGetBytesPerRow(pb)
         let data = Data(bytes: base, count: bpr * h)
         guard let provider = CGDataProvider(data: data as CFData) else { return nil }
-        let space = CVImageBufferGetColorSpace(pb)?.takeUnretainedValue() ?? CGColorSpace(name: CGColorSpace.sRGB)!
+        // 按视频标注的色彩空间解释，否则暗部会偏亮
+        let attachments = CVBufferCopyAttachments(pb, .shouldPropagate)
+        let space = CVImageBufferGetColorSpace(pb)?.takeUnretainedValue()
+            ?? attachments.flatMap { CVImageBufferCreateColorSpaceFromAttachments($0)?.takeRetainedValue() }
+            ?? CGColorSpace(name: CGColorSpace.sRGB)!
         return CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: bpr, space: space,
                        bitmapInfo: CGBitmapInfo(rawValue: CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.noneSkipFirst.rawValue),
                        provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)

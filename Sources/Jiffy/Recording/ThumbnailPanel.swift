@@ -38,20 +38,11 @@ final class ThumbnailPanelController {
                                  onSave: { [weak self] in self?.save() },
                                  onClose: { [weak self] in self?.close() },
                                  onHover: { [weak self] h in self?.hoverChanged(h) })
-        let host = NSHostingView(rootView: view)
-        host.sizingOptions = [.preferredContentSize]
-        let size = host.fittingSize
         let screen = NSScreen.containing(cgPoint: CGPoint(x: screenRect.midX, y: screenRect.midY)) ?? NSScreen.main!
         let vf = screen.visibleFrame
-        let p = NSPanel(contentRect: CGRect(x: vf.maxX - size.width - 16, y: vf.minY + 16, width: size.width, height: size.height),
-                        styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        p.contentView = host
-        p.isOpaque = false
-        p.backgroundColor = .clear
-        p.hasShadow = false
-        p.level = .floating
-        p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        p.becomesKeyOnlyIfNeeded = true
+        let p = FloatingPanel(level: .floating, content: view) { size in
+            CGPoint(x: vf.maxX - size.width - 16, y: vf.minY + 16)
+        }
         panel = p
         p.alphaValue = 0
         p.orderFrontRegardless()
@@ -132,17 +123,24 @@ struct ThumbnailView: View {
     var onClose: () -> Void
     var onHover: (Bool) -> Void
 
+    /// 面板按内容定大小，图片必须给出确定的尺寸。
+    private var imageSize: CGSize {
+        guard let s = model.thumbnail?.size, s.width > 0, s.height > 0 else { return CGSize(width: 200, height: 150) }
+        let k = min(220 / s.width, 150 / s.height)
+        return CGSize(width: max(24, s.width * k), height: max(24, s.height * k))
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             ZStack(alignment: .topLeading) {
                 Group {
                     if let img = model.thumbnail {
-                        Image(nsImage: img).resizable().aspectRatio(contentMode: .fit)
+                        Image(nsImage: img).resizable()
                     } else {
-                        Rectangle().fill(.quaternary).aspectRatio(4 / 3, contentMode: .fit)
+                        Rectangle().fill(.quaternary)
                     }
                 }
-                .frame(maxWidth: 220, maxHeight: 150)
+                .frame(width: imageSize.width, height: imageSize.height)
                 .clipShape(.rect(cornerRadius: 10))
                 .onTapGesture(perform: onOpen)
                 .onDrag {

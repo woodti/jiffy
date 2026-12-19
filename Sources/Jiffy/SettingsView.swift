@@ -12,7 +12,6 @@ struct SettingsView: View {
             Tab("快捷键", systemImage: "keyboard") { ShortcutSettings() }
         }
         .frame(width: 500)
-        .scenePadding()
     }
 }
 
@@ -23,6 +22,7 @@ private struct GeneralSettings: View {
 
     var body: some View {
         Form {
+            Section {
             Toggle("登录时打开", isOn: $launchAtLogin)
                 .onChange(of: launchAtLogin) { _, on in
                     do {
@@ -40,11 +40,13 @@ private struct GeneralSettings: View {
                 Text("90 天").tag(90)
                 Text("一直保留").tag(0)
             }
-            LabeledContent("") {
-                Text("收藏的录制不会被清理。所有录制只存在本机。").font(.caption).foregroundStyle(.secondary)
+            } footer: {
+                Text("收藏的录制不会被清理。所有录制只存在本机。")
             }
         }
         .formStyle(.grouped)
+        .scrollDisabled(true)
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -69,7 +71,7 @@ private struct RecordingSettings: View {
                     }
                 }
             } footer: {
-                Text("指针和画面分开记录，录完还能隐藏、放大和平滑。快捷键只显示带 ⌘ ⌃ ⌥ 的组合，普通打字和密码框不会被记录。")
+                Text("指针和画面分开记录，录完还能隐藏、放大和平滑。快捷键只显示带 ⌘ ⌃ ⌥ 的组合和 ↩ ⎋ 方向键这类功能键，普通打字和密码框不会被记录。")
             }
             Section {
                 Toggle("开始前倒计时 3 秒", isOn: $countdown)
@@ -78,6 +80,8 @@ private struct RecordingSettings: View {
             }
         }
         .formStyle(.grouped)
+        .scrollDisabled(true)
+        .fixedSize(horizontal: false, vertical: true)
         .onAppear { axTrusted = InputTracker.canRecordKeys }
     }
 }
@@ -127,6 +131,8 @@ private struct ExportSettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .scrollDisabled(true)
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -144,6 +150,8 @@ private struct ShortcutSettings: View {
             }
         }
         .formStyle(.grouped)
+        .scrollDisabled(true)
+        .fixedSize(horizontal: false, vertical: true)
         .onChange(of: record) { AppModel.shared.registerHotKeys() }
         .onChange(of: repeatLast) { AppModel.shared.registerHotKeys() }
     }

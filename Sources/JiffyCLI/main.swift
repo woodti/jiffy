@@ -9,8 +9,8 @@ let usage = """
 
 命令：
   convert <视频> [-o 输出]         视频转 GIF / MP4 / APNG
-  record [--region x,y,w,h] [--duration 秒] [-o 输出]
-                                   录制屏幕区域（不给区域则录主屏），录完导出
+  record [--region x,y,w,h | --window 窗口号] [--duration 秒] [-o 输出]
+                                   录制区域或窗口（都不给则录主屏），录完导出
   list                             列出所有录制
   info <id|工程路径>               打印工程 JSON
   edit <id|工程路径> [选项]        修改工程（与应用里的修改相同，可撤销的那一套）
@@ -167,6 +167,9 @@ func run() async throws {
             }
             let id = (display?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? CGMainDisplayID()
             target = .region(displayID: id, rect: rect)
+        } else if let w = args.options["window"] {
+            guard let id = UInt32(w) else { throw CLIError("--window 需要窗口号") }
+            target = .window(windowID: id)
         } else {
             target = .display(displayID: CGMainDisplayID())
         }

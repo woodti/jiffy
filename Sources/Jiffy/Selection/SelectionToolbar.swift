@@ -23,6 +23,8 @@ struct SelectionToolbar: View {
                         .buttonStyle(.borderless)
                         .foregroundStyle(state.mode == m ? Color.accentColor : .primary)
                         .help("录制\(m.title)")
+                        .accessibilityLabel("录制\(m.title)")
+                        .accessibilityAddTraits(state.mode == m ? .isSelected : [])
                     }
                 }
                 .padding(.horizontal, 6)
@@ -63,15 +65,15 @@ struct SelectionToolbar: View {
 
                     Divider().frame(height: 18)
 
-                    Toggle(isOn: $state.trackCursor) { Image(systemName: "cursorarrow") }
+                    Toggle(isOn: $state.trackCursor) { Image(systemName: "cursorarrow").accessibilityLabel("记录指针") }
                         .help("记录鼠标指针（录完还能调整）")
-                    Toggle(isOn: $state.clicks) { Image(systemName: "cursorarrow.click.2") }
+                    Toggle(isOn: $state.clicks) { Image(systemName: "cursorarrow.click.2").accessibilityLabel("显示点击") }
                         .help("显示点击效果")
                         .disabled(!state.trackCursor)
-                    Toggle(isOn: $state.recordKeys) { Image(systemName: "command") }
+                    Toggle(isOn: $state.recordKeys) { Image(systemName: "command").accessibilityLabel("显示快捷键") }
                         .help("显示快捷键（需要辅助功能权限）")
                         .disabled(!state.trackCursor)
-                    Toggle(isOn: $state.countdown) { Image(systemName: "timer") }
+                    Toggle(isOn: $state.countdown) { Image(systemName: "timer").accessibilityLabel("倒计时") }
                         .help("3 秒倒计时")
                 }
                 .toggleStyle(.button)

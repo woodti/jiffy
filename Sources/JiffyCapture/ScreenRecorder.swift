@@ -148,6 +148,11 @@ public final class ScreenRecorder: NSObject, SCStreamOutput, SCStreamDelegate, @
                 AVVideoCodecKey: codec,
                 AVVideoWidthKey: width,
                 AVVideoHeightKey: height,
+                AVVideoColorPropertiesKey: [
+                    AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2,
+                    AVVideoTransferFunctionKey: AVVideoTransferFunction_IEC_sRGB,
+                    AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2,
+                ],
                 AVVideoCompressionPropertiesKey: props,
             ])
             i.expectsMediaDataInRealTime = true
@@ -175,7 +180,9 @@ public final class ScreenRecorder: NSObject, SCStreamOutput, SCStreamDelegate, @
         guard let attachments = CMSampleBufferGetSampleAttachmentsArray(sb, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]],
               let raw = attachments.first?[.status] as? Int, SCFrameStatus(rawValue: raw) == .complete else { return }
         let host = CMSampleBufferGetPresentationTimeStamp(sb).seconds
-        guard let t = clock.convert(hostSeconds: host), t > lastPTS + 0.0005 else { return }
+        guard var t = clock.convert(hostSeconds: host), t > lastPTS + 0.0005 else { return }
+        // 第一帧钉在 0：否则开头的空档会被 AVFoundation 补成黑帧
+        if framesWritten == 0 { t = 0 }
         var timing = CMSampleTimingInfo(duration: .invalid,
                                         presentationTimeStamp: CMTime(seconds: t, preferredTimescale: 600_000),
                                         decodeTimeStamp: .invalid)

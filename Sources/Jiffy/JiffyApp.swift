@@ -22,6 +22,15 @@ struct JiffyApp: App {
         Settings {
             SettingsView()
         }
+        .commands {
+            CommandGroup(replacing: .undoRedo) {
+                Button("撤销") { UndoRouter.perform(undo: true) }
+                    .keyboardShortcut("z", modifiers: .command)
+                Button("重做") { UndoRouter.perform(undo: false) }
+                    .keyboardShortcut("z", modifiers: [.command, .shift])
+            }
+            CommandMenu("录制") { RecordingCommands(model: model) }
+        }
     }
 }
 
@@ -38,10 +47,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// 再次打开应用（聚焦、程序坞）时，没有窗口就显示所有录制。
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        if !hasVisibleWindows { AppModel.shared.openLibrary() }
+        return true
+    }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 }
 
-struct MenuContent: View {
+/// 录制相关的菜单项，菜单栏图标和「录制」菜单共用。
+struct RecordingCommands: View {
     var model: AppModel
 
     private var recordShortcut: KeyboardShortcut? { Shortcut(storageValue: Prefs.d.integer(forKey: Prefs.hotKeyRecord))?.swiftUI }
@@ -64,6 +80,14 @@ struct MenuContent: View {
             Divider()
             Button("从视频创建…") { model.importVideo() }
         }
+    }
+}
+
+struct MenuContent: View {
+    var model: AppModel
+
+    var body: some View {
+        RecordingCommands(model: model)
         Divider()
         if !model.recent.isEmpty {
             Section("最近") {
@@ -82,5 +106,21 @@ struct MenuContent: View {
         Divider()
         Button("退出吉菲动图") { NSApp.terminate(nil) }
             .keyboardShortcut("q", modifiers: .command)
+    }
+}
+
+/// 撤销 / 重做：正在输入文字时交给文本框，否则交给当前编辑器。
+@MainActor
+enum UndoRouter {
+    static func perform(undo: Bool) {
+        guard let window = NSApp.keyWindow ?? NSApp.mainWindow else { return }
+        let manager: UndoManager?
+        if let text = window.firstResponder as? NSTextView, text.isEditable {
+            manager = text.undoManager
+        } else {
+            manager = (window.windowController as? EditorWindowController)?.model.undoManager
+        }
+        guard let manager, undo ? manager.canUndo : manager.canRedo else { NSSound.beep(); return }
+        if undo { manager.undo() } else { manager.redo() }
     }
 }

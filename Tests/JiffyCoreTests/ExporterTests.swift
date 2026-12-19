@@ -4,7 +4,7 @@ import CoreGraphics
 @testable import JiffyCore
 
 /// 合成一段测试视频：浅灰背景，一个蓝色方块从左往右移动；中间 2 秒完全静止。
-func makeTestVideo(at url: URL, width: Int = 320, height: Int = 200, seconds: Double = 4, fps: Int = 30) async throws {
+func makeTestVideo(at url: URL, width: Int = 320, height: Int = 200, seconds: Double = 4, fps: Int = 30, startAt: Double = 0) async throws {
     try? FileManager.default.removeItem(at: url)
     let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
     let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
@@ -22,6 +22,7 @@ func makeTestVideo(at url: URL, width: Int = 320, height: Int = 200, seconds: Do
         let t = Double(i) / Double(fps)
         // 1–3 秒静止：可变帧率录屏不会有新帧，这里同样跳过
         if t > 1 && t < 3 { continue }
+        if t < startAt { continue }
         while !input.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(2)) }
         var pb: CVPixelBuffer?
         CVPixelBufferPoolCreatePixelBuffer(nil, adaptor.pixelBufferPool!, &pb)
@@ -85,6 +86,15 @@ final class ExporterTests: XCTestCase {
         noIdle.edits.idleTrim = false
         let full = try decodeGIF(try await Exporter.gif(inputs, project: noIdle).data)
         XCTAssertEqual(full.delays.reduce(0, +), 4, accuracy: 0.1)
+    }
+
+    func testLateFirstFrameDoesNotProduceBlackFrame() async throws {
+        let (b, p) = try await makeRecording()
+        try await makeTestVideo(at: b.captureURL, startAt: 0.1)
+        let inputs = try await Exporter.Inputs.load(b)
+        XCTAssertGreaterThan(inputs.video.frameTimes.first ?? 0, 0.05)
+        let first = try await Exporter.render(inputs, project: p, export: p.export).rgba(at: 0)
+        XCTAssertGreaterThan(first[0], 200, "开头不应是黑帧")
     }
 
     func testTargetSizeIsRespected() async throws {

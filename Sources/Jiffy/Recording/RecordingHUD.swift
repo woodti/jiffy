@@ -5,7 +5,7 @@ import SwiftUI
 @MainActor
 final class RecordingHUD {
     private var border: NSPanel?
-    private var controls: NSPanel?
+    private var controls: FloatingPanel?
     private var followTimer: Timer?
 
     func show(rect: CGRect, mode: SelectionMode, windowID: CGWindowID?, model: AppModel) {
@@ -23,20 +23,11 @@ final class RecordingHUD {
             b.orderFrontRegardless()
         }
 
-        let host = NSHostingView(rootView: RecordingControls(model: model))
-        host.sizingOptions = [.preferredContentSize]
-        let c = NSPanel(contentRect: CGRect(origin: .zero, size: host.fittingSize),
-                        styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        c.contentView = host
-        c.isOpaque = false
-        c.backgroundColor = .clear
-        c.hasShadow = false
-        c.level = .statusBar
+        let c = FloatingPanel(level: .statusBar, content: RecordingControls(model: model)) { size in
+            Self.controlsOrigin(size: size, near: rect)
+        }
         c.isMovableByWindowBackground = true
-        c.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        c.becomesKeyOnlyIfNeeded = true
         controls = c
-        place(controls: c, near: rect)
         c.orderFrontRegardless()
 
         // 录窗口时，外框跟着窗口走
@@ -58,9 +49,8 @@ final class RecordingHUD {
         if b.frame != r { b.setFrame(r, display: true) }
     }
 
-    private func place(controls c: NSPanel, near cgRect: CGRect) {
+    private static func controlsOrigin(size: CGSize, near cgRect: CGRect) -> CGPoint {
         let r = NSScreen.appKitRect(fromCG: cgRect)
-        let size = c.contentView?.fittingSize ?? c.frame.size
         let screen = NSScreen.containing(cgPoint: CGPoint(x: cgRect.midX, y: cgRect.midY)) ?? NSScreen.main!
         let vf = screen.visibleFrame
         var origin = CGPoint(x: r.maxX - size.width, y: r.minY - size.height - 12)
@@ -68,7 +58,7 @@ final class RecordingHUD {
         if r.width >= vf.width - 2 && r.height >= vf.height - 2 { origin = CGPoint(x: vf.midX - size.width / 2, y: vf.minY + 24) }
         origin.x = min(max(vf.minX + 4, origin.x), vf.maxX - size.width - 4)
         origin.y = min(max(vf.minY + 4, origin.y), vf.maxY - size.height - 4)
-        c.setFrame(CGRect(origin: origin, size: size), display: true)
+        return origin
     }
 
     func hide() {

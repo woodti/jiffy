@@ -14,10 +14,9 @@ struct SelectionResult {
 final class SelectionController {
     let state = SelectionState()
     private var overlays: [OverlayWindow] = []
-    private var toolbar: NSPanel?
+    private var toolbar: FloatingPanel?
     private var windows: [WindowCandidate] = []
     private var completion: ((SelectionResult?) -> Void)?
-    private var keyMonitor: Any?
 
     func begin(mode: SelectionMode, initialRect: CGRect?, completion: @escaping (SelectionResult?) -> Void) {
         self.completion = completion
@@ -50,34 +49,22 @@ final class SelectionController {
                                         self.redraw()
                                         self.positionToolbar()
                                     })
-        let host = NSHostingView(rootView: view)
-        host.sizingOptions = [.preferredContentSize]
-        let panel = NSPanel(contentRect: CGRect(origin: .zero, size: host.fittingSize),
-                            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        panel.contentView = host
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.hasShadow = false
-        panel.level = .init(rawValue: NSWindow.Level.screenSaver.rawValue + 1)
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        panel.becomesKeyOnlyIfNeeded = true
+        let panel = FloatingPanel(level: .init(rawValue: NSWindow.Level.screenSaver.rawValue + 1), content: view) { [weak self] size in
+            let vf = self?.toolbarScreen?.visibleFrame ?? .zero
+            return CGPoint(x: vf.midX - size.width / 2, y: vf.minY + 28)
+        }
         toolbar = panel
-        positionToolbar()
         panel.orderFrontRegardless()
     }
 
-    func positionToolbar() {
-        guard let toolbar else { return }
-        let anchorCG: CGPoint
-        if state.mode == .region, let r = state.rect { anchorCG = CGPoint(x: r.midX, y: r.midY) }
-        else {
-            let m = NSEvent.mouseLocation
-            anchorCG = CGPoint(x: m.x, y: NSScreen.primaryHeight - m.y)
-        }
-        guard let screen = NSScreen.containing(cgPoint: anchorCG) else { return }
-        let size = toolbar.contentView?.fittingSize ?? toolbar.frame.size
-        let vf = screen.visibleFrame
-        toolbar.setFrame(CGRect(x: vf.midX - size.width / 2, y: vf.minY + 28, width: size.width, height: size.height), display: true)
+    func positionToolbar() { toolbar?.reposition() }
+
+    /// 工具栏跟着选区所在的屏幕；还没选区时跟着鼠标。
+    private var toolbarScreen: NSScreen? {
+        if state.mode == .region, let r = state.rect,
+           let s = NSScreen.containing(cgPoint: CGPoint(x: r.midX, y: r.midY)) { return s }
+        let m = NSEvent.mouseLocation
+        return NSScreen.containing(cgPoint: CGPoint(x: m.x, y: NSScreen.primaryHeight - m.y)) ?? NSScreen.main
     }
 
     // MARK: - 状态更新（覆盖层调用）
