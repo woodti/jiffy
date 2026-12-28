@@ -8,12 +8,15 @@
     <key>CFBundleDisplayName</key><string>Jiffy</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>__VERSION__</string>
-    <key>CFBundleVersion</key><string>__BUILD__</string>
+    <key>CFBundleVersion</key><string>__VERSION__</string>
     <key>CFBundleDevelopmentRegion</key><string>zh-Hans</string>
     <key>CFBundleLocalizations</key><array><string>zh-Hans</string><string>en</string></array>
     <key>LSMinimumSystemVersion</key><string>26.0</string>
     <key>LSUIElement</key><true/>
     <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
+    <key>SUFeedURL</key><string>__FEED_URL__</string>
+    <key>SUPublicEDKey</key><string>__UPDATE_PUBLIC_KEY__</string>
+    <key>SUEnableAutomaticChecks</key><true/>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSScreenCaptureUsageDescription</key><string>吉菲动图需要录制你框选的屏幕区域来生成 GIF，画面只保存在本机。</string>
     <key>NSHumanReadableCopyright</key><string>© 2026 吉菲动图 · Jiffy (AGPL-3.0)</string>

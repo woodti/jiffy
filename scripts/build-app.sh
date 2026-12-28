@@ -4,7 +4,6 @@ cd "$(dirname "$0")/.."
 
 CONFIG="${1:-release}"
 VERSION="${VERSION:-0.1.0}"
-BUILD="${BUILD:-$(git rev-list --count HEAD 2>/dev/null || echo 1)}"
 DIST="$PWD/dist"
 APP="$DIST/Jiffy.app"
 
@@ -20,7 +19,25 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN_DIR/Jiffy" "$APP/Contents/MacOS/Jiffy"
 cp "$BIN_DIR/jiffy-cli" "$APP/Contents/MacOS/jiffy-cli"
-sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD/" Resources/Info.plist > "$APP/Contents/Info.plist"
+# 自动更新用的 Sparkle：只复制需要的部分，留中英文和 arm64。XPCServices 只有沙盒应用才需要。
+SPARKLE="$APP/Contents/Frameworks/Sparkle.framework"
+mkdir -p "$SPARKLE"
+rsync -a --exclude Headers --exclude PrivateHeaders --exclude Modules --exclude XPCServices \
+  --include Base.lproj --include en.lproj --include zh_CN.lproj --exclude '*.lproj' \
+  "$BIN_DIR/Sparkle.framework/" "$SPARKLE/"
+for f in Sparkle Autoupdate Updater.app/Contents/MacOS/Updater; do
+  if lipo -archs "$SPARKLE/Versions/B/$f" | grep -q x86_64; then
+    lipo "$SPARKLE/Versions/B/$f" -thin arm64 -output "$SPARKLE/Versions/B/$f"
+  fi
+done
+
+FEED_URL="${FEED_URL:-https://woodui.com/jiffy/appcast.xml}"
+# 更新包的公钥，私钥在钥匙串里。发出去的版本只认这一把，不能随便换。
+UPDATE_PUBLIC_KEY="${UPDATE_PUBLIC_KEY:-$(cat Resources/update-public-key.txt 2>/dev/null || true)}"
+if [ -z "$UPDATE_PUBLIC_KEY" ] && [ -n "${NOTARY_PROFILE:-}" ]; then
+  echo "缺少 Resources/update-public-key.txt，发布出去的应用将无法校验更新" >&2; exit 1
+fi
+sed -e "s/__VERSION__/$VERSION/g" -e "s|__FEED_URL__|$FEED_URL|" -e "s|__UPDATE_PUBLIC_KEY__|$UPDATE_PUBLIC_KEY|" Resources/Info.plist > "$APP/Contents/Info.plist"
 cp -R Resources/zh-Hans.lproj Resources/en.lproj "$APP/Contents/Resources/"
 if [[ -f Resources/AppIcon.icns ]]; then
     cp Resources/AppIcon.icns "$APP/Contents/Resources/"
@@ -33,6 +50,9 @@ fi
 if [[ -n "$SIGN_IDENTITY" ]]; then
     SIGN_ARGS=(--force --options runtime --sign "$SIGN_IDENTITY")
     [[ "$CONFIG" == release ]] && SIGN_ARGS=(--force --options runtime --timestamp --sign "$SIGN_IDENTITY")
+    codesign "${SIGN_ARGS[@]}" "$SPARKLE/Versions/B/Autoupdate"
+    codesign "${SIGN_ARGS[@]}" "$SPARKLE/Versions/B/Updater.app"
+    codesign "${SIGN_ARGS[@]}" "$SPARKLE"
     codesign "${SIGN_ARGS[@]}" "$APP/Contents/MacOS/jiffy-cli"
     codesign "${SIGN_ARGS[@]}" "$APP"
     echo "签名：$SIGN_IDENTITY"
@@ -69,7 +89,7 @@ if [[ -n "${NOTARY_PROFILE:-}" ]]; then
     ln -s /Applications "$STAGE/Applications"
     DMG="$DIST/Jiffy-$VERSION-arm64.dmg"
     rm -f "$DMG"
-    hdiutil create -quiet -volname "吉菲动图 $VERSION" -srcfolder "$STAGE" -format UDZO -ov "$DMG"
+    hdiutil create -quiet -volname "吉菲动图 $VERSION" -srcfolder "$STAGE" -format ULMO -ov "$DMG"
     codesign --force --sign "$SIGN_IDENTITY" --timestamp "$DMG"
     notarize_item "$DMG"
     xcrun stapler staple -q "$DMG"

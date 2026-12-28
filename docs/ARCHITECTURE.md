@@ -69,3 +69,12 @@ VERSION=0.1.0 scripts/build-app.sh release
 ```
 
 设置 `NOTARY_PROFILE`（`notarytool` 的钥匙串配置名）后，同一条命令会完成公证并生成 DMG。
+
+## 应用内更新
+
+- 界面层用 Sparkle 2（`AppUpdater`），Core 和命令行不依赖它。打包时只保留 arm64 和中英文，去掉沙盒才需要的 XPC 服务。
+- 更新信息在 `https://woodui.com/jiffy/appcast.xml`，安装包在 `https://dl.woodui.com/jiffy/`（Cloudflare R2）。
+- 更新包要通过两道校验：`Resources/update-public-key.txt` 对应的 EdDSA 签名，以及同一个 Developer ID 签名。私钥只在钥匙串里（账户名 `com.woodui.jiffy`），丢了就没法再给老版本推送更新，要备份。
+- `CFBundleVersion` 和版本号相同，Sparkle 靠它比较新旧。
+- 自动检查到新版本时只在菜单里提示，不弹窗：用户可能正在录屏。
+- 发版：先在 `docs/CHANGELOG.md` 写好说明，`build-app.sh` 打包公证，跑 `publish-update.sh` 上传安装包并生成更新信息，再发 GitHub Release、更新 Homebrew，最后部署官网。

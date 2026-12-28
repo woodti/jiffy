@@ -18,6 +18,7 @@ struct SettingsView: View {
 private struct GeneralSettings: View {
     @AppStorage(Prefs.afterRecord) private var afterRecord = AfterRecord.thumbnail.rawValue
     @AppStorage(Prefs.retentionDays) private var retentionDays = 30
+    private let updater = AppUpdater.shared
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
 
     var body: some View {
@@ -42,6 +43,25 @@ private struct GeneralSettings: View {
             }
             } footer: {
                 Text("收藏的录制不会被清理。所有录制只存在本机。")
+            }
+            if updater.isAvailable {
+                Section {
+                    LabeledContent("当前版本") {
+                        HStack {
+                            Text(updater.currentVersion).monospacedDigit()
+                            CheckForUpdatesButton()
+                        }
+                    }
+                    Toggle("自动检查更新", isOn: Binding(
+                        get: { updater.checksAutomatically }, set: { updater.setChecksAutomatically($0) }))
+                    Toggle("自动下载并安装", isOn: Binding(
+                        get: { updater.downloadsAutomatically }, set: { updater.setDownloadsAutomatically($0) }))
+                        .disabled(!updater.checksAutomatically)
+                } header: {
+                    Text("软件更新")
+                } footer: {
+                    Text("每天检查一次，有新版本时在菜单里提示，不会打断录制。自动下载的新版本会在你退出吉菲动图时装好。")
+                }
             }
         }
         .formStyle(.grouped)

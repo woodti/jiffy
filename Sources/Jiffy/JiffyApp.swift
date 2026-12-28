@@ -23,6 +23,7 @@ struct JiffyApp: App {
             SettingsView()
         }
         .commands {
+            CommandGroup(after: .appInfo) { CheckForUpdatesButton(isRecording: model.isRecording) }
             CommandGroup(replacing: .undoRedo) {
                 Button("撤销") { UndoRouter.perform(undo: true) }
                     .keyboardShortcut("z", modifiers: .command)
@@ -38,6 +39,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
         AppModel.shared.launch()
+        AppUpdater.shared.start()
     }
 
     /// 把视频拖到程序坞图标上：转成 GIF。
@@ -101,8 +103,8 @@ struct MenuContent: View {
         Divider()
         SettingsLink { Text("设置…") }
             .keyboardShortcut(",", modifiers: .command)
-        Button("检查更新…") { Task { await UpdateChecker.check(userInitiated: true) } }
-        Button("反馈问题…") { NSWorkspace.shared.open(UpdateChecker.issuesURL) }
+        CheckForUpdatesButton(isRecording: model.isRecording)
+        Button("反馈问题…") { NSWorkspace.shared.open(URL(string: "https://github.com/woodti/jiffy/issues/new")!) }
         Divider()
         Button("退出吉菲动图") { NSApp.terminate(nil) }
             .keyboardShortcut("q", modifiers: .command)
